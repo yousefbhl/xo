@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Tic Tac Toe</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: linear-gradient(135deg, #d3cce3, #e9e4f0);
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    .container {
+      text-align: center;
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      width: 90%;
+      max-width: 400px;
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .players {
+      font-size: 1.1em;
+      margin-bottom: 15px;
+    }
+    .game-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .cell {
+      width: 100px;
+      height: 100px;
+      background-color: #f0f0f0;
+      font-size: 2.5em;
+      color: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .cell:hover {
+      background-color: #ddd;
+    }
+    .message {
+      margin-top: 15px;
+      font-size: 1.2em;
+      font-weight: bold;
+    }
+    #restartButton {
+      margin-top: 15px;
+      padding: 10px 20px;
+      background-color: #6c5ce7;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 1em;
+      cursor: pointer;
+    }
+    #restartButton:hover {
+      background-color: #5a4bd6;
+    }
+    .modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0; top: 0; width: 100%; height: 100%;
+  overflow: auto;
+  background-color: rgba(0,0,0,0.5);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  background-color: white;
+  margin: 15% auto;
+  padding: 30px;
+  border-radius: 20px;
+  width: 80%;
+  max-width: 350px;
+  text-align: center;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.close {
+  color: #aaa;
+  float: right;
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+}
+
+.close:hover {
+  color: #555;
+}
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tic Tac Toe</h1>
+    <div class="players" id="players"></div>
+    <div class="game-board">
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+      <div class="cell" data-cell></div>
+    </div>
+    <div class="message" id="winner-message"></div>
+    <button id="restartButton">Rejouer</button>
+  </div>
+  <!-- Modal Felicitation -->
+<div id="congratsModal" class="modal">
+  <div class="modal-content">
+    <span id="closeModal" class="close">&times;</span>
+    <h2>🎉 Félicitations ! 🎉</h2>
+    <p id="congratsMessage"></p>
+  </div>
+</div>
+
+
+  <script>
+    
+// Get all the game elements from the page     REVIEN LES ELEMENT HTML 
+var cells = document.querySelectorAll('[data-cell]');
+var winnerMessage = document.getElementById('winner-message');
+var restartButton = document.getElementById('restartButton');
+var playersDiv = document.getElementById('players');
+var congratsModal = document.getElementById('congratsModal');
+var congratsMessage = document.getElementById('congratsMessage');
+var closeModal = document.getElementById('closeModal');
+
+// Get game settings from browser storage
+var mode = localStorage.getItem('mode') || 'friend';
+var playerXName = localStorage.getItem('playerX') || 'Joueur X';
+var playerOName = localStorage.getItem('playerO') || 'Joueur O';
+
+// récupére les scores 
+var scoreX = parseInt(localStorage.getItem('scoreX')) || 0;
+var scoreO = parseInt(localStorage.getItem('scoreO')) || 0;
+
+// Current game state
+var currentPlayer = 'X';
+var gameActive = true;
+
+// All possible winning combinations
+var winPatterns = [
+  [0, 1, 2], // Top row
+  [3, 4, 5], // Middle row
+  [6, 7, 8], // Bottom row
+  [0, 3, 6], // Left column
+  [1, 4, 7], // Middle column
+  [2, 5, 8], // Right column
+  [0, 4, 8], // Diagonal top-left to bottom-right
+  [2, 4, 6]  // Diagonal top-right to bottom-left
+];
+
+// mis a jour  the score display
+function updateScore() {
+  playersDiv.innerHTML = 
+    '<span style="color:red">' + playerXName + ' (X): ' + scoreX + '</span> - ' 
+    '<span style="color:blue">' + playerOName + ' (O): ' + scoreO + '</span>';
+}
+
+// Show congratulations message
+function showCongrats(name) {
+  congratsMessage.textContent = 'Felicitation! ' + name + ' 🎉🎉🎉';
+  congratsModal.style.display = 'block';
+}
+
+// Check if a player has won
+function checkWin(player) {
+  for (var i = 0; i < winPatterns.length; i++) {
+    var pattern = winPatterns[i]; //chaque fois en stocke un position 
+    if (cells[pattern[0]].textContent === player &&
+        cells[pattern[1]].textContent === player &&
+        cells[pattern[2]].textContent === player) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// S’il reste des cases vides → la partie continue, pas de match nul.
+//Si toutes les cases sont remplies et pas de gagnant → match nul.
+function isDraw() {
+  for (var i = 0; i < cells.length; i++) {
+    if (cells[i].textContent === '') {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Computer makes a move
+function computerMove() {
+  // Find all empty cells
+  var emptyCells = [];
+  for (var i = 0; i < cells.length; i++) {
+    if (cells[i].textContent === '') {
+      emptyCells.push(cells[i]);
+    }
+  }
+
+  if (emptyCells.length === 0) return;
+
+  // Pick a random empty cell
+  var randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+  randomCell.textContent = 'O';
+
+  if (checkWin('O')) {
+    scoreO++;
+    localStorage.setItem('scoreO', scoreO);
+    winnerMessage.innerHTML = '🏆 <span style="color:blue">' + playerOName + '</span> a gagné !';
+    showCongrats(playerOName);
+    gameActive = false;
+    updateScore();
+    return;
+  }
+
+  if (isDraw()) {
+    winnerMessage.innerHTML = "😐 Match nul !";
+    gameActive = false;
+    return;
+  }
+
+  currentPlayer = 'X';
+}
+
+// Handle when a cell is clicked
+function handleClick(e) {
+  var cell = e.target;
+  if (!gameActive || cell.textContent !== '') return;
+
+  cell.textContent = currentPlayer;
+
+  if (checkWin(currentPlayer)) {
+    if (currentPlayer === 'X') {
+      scoreX++;
+      localStorage.setItem('scoreX', scoreX);
+    } else {
+      scoreO++;
+      localStorage.setItem('scoreO', scoreO);
+    }
+
+    var winnerName = currentPlayer === 'X' ? playerXName : playerOName;
+    var winnerColor = currentPlayer === 'X' ? 'red' : 'blue';
+    winnerMessage.innerHTML = '🏆 <span style="color:' + winnerColor + '">' + winnerName + '</span> a gagné !';
+    showCongrats(winnerName);
+    gameActive = false;
+    updateScore();
+    return;
+  }
+
+  if (isDraw()) {
+    winnerMessage.innerHTML = "😐 Match nul !";
+    gameActive = false;
+    return;
+  }
+
+  currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+
+  if (mode === 'computer' && currentPlayer === 'O') {
+    setTimeout(computerMove, 500);
+  }
+}
+
+// Start a new game
+function startGame() {
+  for (var i = 0; i < cells.length; i++) {
+    cells[i].textContent = '';
+    cells[i].removeEventListener('click', handleClick);
+    cells[i].addEventListener('click', handleClick);
+  }
+  
+  winnerMessage.textContent = '';
+  currentPlayer = 'X';
+  gameActive = true;
+  updateScore();
+}
+
+// Set up event listeners
+restartButton.addEventListener('click', startGame);
+closeModal.onclick = function() {
+  congratsModal.style.display = 'none';
+};
+
+window.onclick = function(event) {
+  if (event.target === congratsModal) {
+    congratsModal.style.display = 'none';
+  }
+};
+
+// Start the game
+startGame();
+    
+  </script>
+</body>
+</html>
